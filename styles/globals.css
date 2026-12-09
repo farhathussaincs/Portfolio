@@ -146,6 +146,13 @@
             display: block;
             width: 100%;
             height: 100%;
+            /* fades in once the first frame is drawn, instead of the models popping in */
+            opacity: 0;
+            transition: opacity .9s ease;
+        }
+
+        #scene.on canvas {
+            opacity: 1;
         }
 
         /* ================= Fixed chrome ================= */
