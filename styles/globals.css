@@ -134,6 +134,10 @@
         #scene {
             position: fixed;
             inset: 0;
+            /* same height as the sections; steady while a phone's address bar slides in and out */
+            bottom: auto;
+            height: 100vh;
+            height: 100svh;
             z-index: 0;
             pointer-events: none;
         }
@@ -1807,23 +1811,6 @@
         section:not(.active) .tw-animate-ping,
         section:not(.active) .tw-animate-sheen {
             animation-play-state: paused;
-        }
-
-        /* Phones / touch: backdrop blur over a live WebGL canvas has to be redone every frame,
-           which is what made scrolling feel heavy. Near-opaque surfaces look almost the same. */
-        @media (max-width: 767px), (pointer: coarse) {
-            .glass,
-            .topbar,
-            .pill-btn,
-            .tw-backdrop-blur {
-                -webkit-backdrop-filter: none !important;
-                backdrop-filter: none !important;
-            }
-
-            .glass { background: rgba(255, 255, 255, .88); }
-            .topbar { background: rgba(255, 255, 255, .92); }
-            .pill-btn:not(.dark) { background: rgba(255, 255, 255, .95); }
-            .tw-backdrop-blur.tw-bg-white\/70 { background-color: rgba(255, 255, 255, .92); }
         }
 
         /* Set only when a device can't hold a smooth frame rate (see the 3D loop) */

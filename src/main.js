@@ -63,12 +63,20 @@ function updateActive() {
 }
 main.addEventListener('scroll', updateActive, { passive: true });
 let movingTimer;
+const rootCls = document.documentElement.classList;
 main.addEventListener('scroll', () => {
-    document.documentElement.classList.add('moving');
+    if (!rootCls.contains('moving')) rootCls.add('moving');
     clearTimeout(movingTimer);
-    movingTimer = setTimeout(() => document.documentElement.classList.remove('moving'), 140);
+    movingTimer = setTimeout(() => rootCls.remove('moving'), 140);
 }, { passive: true });
-addEventListener('resize', () => { main.scrollTop = activeIdx * main.clientHeight; moveNavPill(); });
+// Phones fire 'resize' whenever the address bar slides in or out mid-swipe. Sections are 100svh, so
+// that changes nothing here; re-aligning then would cancel the swipe. Only act on a real size change.
+let pageW = innerWidth, pageH = main.clientHeight;
+addEventListener('resize', () => {
+    if (innerWidth === pageW && main.clientHeight === pageH) return;
+    pageW = innerWidth; pageH = main.clientHeight;
+    main.scrollTop = activeIdx * main.clientHeight; moveNavPill();
+});
 if (document.fonts) document.fonts.ready.then(moveNavPill);
 updateActive();
 main.focus({ preventScroll: true });
@@ -286,6 +294,7 @@ function showProject(i) {
         // side cards stay clickable (to bring them forward) but out of the tab order
         cards[k].inert = a > 1;
         cards[k].setAttribute('aria-hidden', a > 0);
+        cards[k].querySelectorAll('a, button').forEach(el => a > 0 ? el.setAttribute('tabindex', '-1') : el.removeAttribute('tabindex'));
         cards[k].classList.remove('on');
     });
     counter.innerHTML = `<b>${String(pIdx + 1).padStart(2, '0')}</b> / ${String(n).padStart(2, '0')}`;
@@ -341,15 +350,20 @@ document.querySelectorAll('.sec-title').forEach(t => {
         '<span class="tw-mx-auto tw-mt-2 tw-block tw-h-[3px] tw-w-10 tw-rounded-full tw-bg-teal-500"></span>');
 });
 const spot = document.getElementById('spot');
-addEventListener('pointermove', e => {
+if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => {
     spot.style.transform = `translate(${e.clientX - 560}px, ${e.clientY - 560}px)`;
 }, { passive: true });
 
 // ---------- Hero parallax ----------
 const heroText = document.querySelector('#home .hero-text');
+let heroPt = null;
 if (!reduce) addEventListener('pointermove', e => {
-    heroText.style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3));
-    heroText.style.setProperty('--my', (e.clientY / innerHeight - .5).toFixed(3));
+    if (!heroPt) requestAnimationFrame(() => {
+        heroText.style.setProperty('--mx', (heroPt.x / innerWidth - .5).toFixed(3));
+        heroText.style.setProperty('--my', (heroPt.y / innerHeight - .5).toFixed(3));
+        heroPt = null;
+    });
+    heroPt = { x: e.clientX, y: e.clientY };
 }, { passive: true });
 
 // ---------- About: terminal that types out each command ----------
@@ -392,6 +406,12 @@ let tIdx = 0, tRun = 0;
 function runCmd(i, instant = reduce) {
     tIdx = (i + termCmds.length) % termCmds.length;
     termTabs.forEach((b, k) => { b.classList.toggle('on', k === tIdx); b.setAttribute('aria-selected', k === tIdx); });
+    // narrow phones: the tab row scrolls sideways; keep the active tab in view
+    const row = termTabs[tIdx].parentElement;
+    if (row.scrollWidth > row.clientWidth) {
+        const tr = termTabs[tIdx].getBoundingClientRect(), rr = row.getBoundingClientRect();
+        row.scrollTo({ left: row.scrollLeft + tr.left - rr.left - (rr.width - tr.width) / 2, behavior: reduce ? 'auto' : 'smooth' });
+    }
     const run = ++tRun, lines = [[[PROMPT, 'p'], [termCmds[tIdx].cmd, 'c']], ...termCmds[tIdx].out];
     termBody.innerHTML = '';
     let li = 0, si = 0, ci = 0, div = null, span = null;
@@ -471,7 +491,7 @@ function startScene() {
     if (!window.THREE) return;
     const host = document.getElementById('scene');
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, alpha: true, powerPreference: lowEnd ? 'low-power' : 'default' }); } catch (e) { return; }
+    try { renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, alpha: true, powerPreference: lowEnd ? 'low-power' : 'default', failIfMajorPerformanceCaveat: true }); } catch (e) { return; }
     renderer.setPixelRatio(maxRatio);
     host.appendChild(renderer.domElement);
 
@@ -899,8 +919,23 @@ function startScene() {
             }`
     }));
     silk.frustumCulled = false; silk.renderOrder = -1;
-    // phones: this per-pixel noise shader is the single biggest GPU cost; the CSS aurora behind the canvas stands in for it
-    if (!phone) scene.add(silk);
+    // Phones: this per-pixel noise shader is the single biggest GPU cost. The field is soft, so it is drawn
+    // into a buffer at 3/4 of the CSS resolution (every other frame) and stretched to the screen: same look,
+    // a fraction of the pixels. Desktops draw it directly as before.
+    const SILK_SCALE = .75;
+    let silkRT = null, silkScene = null, silkCam = null, silkTick = 0;
+    if (phone) {
+        silkRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false });
+        silk.material.blending = THREE.NoBlending;   // store colour + alpha as-is; the blit below blends it like before
+        silkScene = new THREE.Scene(); silkScene.add(silk); silkCam = new THREE.Camera();
+        const blit = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false,
+            uniforms: { map: { value: silkRT.texture } },
+            vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, .9999, 1.); }',
+            fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main(){ gl_FragColor = texture2D(map, vUv); }'
+        }));
+        blit.frustumCulled = false; blit.renderOrder = -1; scene.add(blit);
+    } else scene.add(silk);
     // home: orbits + glass + code · skills: neural network · projects: circuit grid · about: data waves + code · experience: git graph · contact: signal + binary
     const W = { rings: [1, 0, 0, 0, 0, 0], glass: [1, 0, 0, 0, 0, 0], code: [1, 0, 0, 1, 0, 0], ribbons: [0, 0, 0, 1, 0, 0], grid: [0, 0, 1, 0, 0, 0], net: [0, 1, 0, 0, 0, 0], git: [0, 0, 0, 0, 1, 0], ripple: [0, 0, 0, 0, 0, 1], shield: [0, 0, 0, 1, 0, 0], cloud: [0, 0, 0, 0, 0, 1] };
     const blueMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
@@ -1220,23 +1255,30 @@ function startScene() {
             const first = sec.querySelector('.content > *, .hero-text');
             const top = i === 0 ? 76 : 116;
             const bottom = first.getBoundingClientRect().top - st - (i === 0 ? 0 : 18) - 12;
-            const frac = Math.max(.12, (bottom - top) / innerHeight);
+            const frac = Math.max(.12, (bottom - top) / vh);
             const fit = frac * 8.83 * .82 / (modelH[i] * sizes[i]);
-            return { x: .5, y: (top + bottom) / 2 / innerHeight, s: clamp(fit, .28, .85) };
+            return { x: .5, y: (top + bottom) / 2 / vh, s: clamp(fit, .28, .85) };
         });
     };
-    let A = anchors(), dirty = true;
+    let A, dirty = true;
 
+    let vw = 0, vh = 0;
     function resize() {
-        renderer.setSize(innerWidth, innerHeight, false);
-        camera.aspect = innerWidth / innerHeight;
+        const w = host.clientWidth || innerWidth, h = host.clientHeight || innerHeight;
+        if (w === vw && h === vh) return;
+        vw = w; vh = h;
+        renderer.setSize(vw, vh, false);
+        if (silkRT) silkRT.setSize(Math.max(1, Math.round(vw * SILK_SCALE)), Math.max(1, Math.round(vh * SILK_SCALE)));
+        camera.aspect = vw / vh;
         camera.updateProjectionMatrix();
         A = anchors(); dirty = true;
     }
     addEventListener('resize', resize);
     resize();
-    setTimeout(resize, 400);
-    if (document.fonts) document.fonts.ready.then(resize);
+    // layout can still shift after load (fonts, images): re-measure the anchors without resizing the canvas
+    const remeasure = () => { A = anchors(); dirty = true; };
+    setTimeout(remeasure, 400);
+    if (document.fonts) document.fonts.ready.then(remeasure);
 
     const viewH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
     const toWorld = a => ({ x: (a.x - .5) * viewH * camera.aspect, y: (.5 - a.y) * viewH });
@@ -1393,15 +1435,16 @@ function startScene() {
         camera.rotation.z = (s - sSm) * .12;
 
         const su = silk.material.uniforms;
-        su.uT.value = T; su.uS.value = sSm; su.uW.value = warp; su.uM.value.set(pmx, pmy); su.uR.value.set(innerWidth, innerHeight);
+        su.uT.value = T; su.uS.value = sSm; su.uW.value = warp; su.uM.value.set(pmx, pmy); su.uR.value.set(vw, vh);
         updateEnv(i0, i1, f, px, py, ps, dt);
         screenClock += dt;
         if (screenClock > .08) { screenClock = 0; if (holders[0].visible || holders[4].visible) drawScreen(T); }
+        if (silkRT && ((silkTick ^= 1) || reduce)) { renderer.setRenderTarget(silkRT); renderer.render(silkScene, silkCam); renderer.setRenderTarget(null); }
         renderer.render(scene, camera);
     }
     requestAnimationFrame(frame);
     // Build every shader now, so the first scroll to a new section doesn't stall
-    (window.requestIdleCallback || setTimeout)(() => renderer.compile(scene, camera));
+    (window.requestIdleCallback || setTimeout)(() => { renderer.compile(scene, camera); if (silkScene) renderer.compile(silkScene, silkCam); });
 }
 
 // Paint the page first; load the 3D scene right after. Its canvas text needs the
@@ -1415,7 +1458,20 @@ const lowEnd = phone || weak;
 const maxRatio = Math.min(devicePixelRatio || 1, weak ? 1.5 : phone ? 2 : innerWidth < 1440 ? 1.5 : 2);
 // Text and layout come first: Three.js is fetched only after the page has loaded and gone idle.
 // Data-saver and 2 GB devices keep the CSS background instead of WebGL.
-const skip3d = navigator.connection?.saveData || (navigator.deviceMemory || 8) <= 2;
+// Devices with no usable GPU would draw the scene in software on the CPU (seconds of blocked main thread,
+// janky scrolling): browsers flag that as a "major performance caveat" or name a software renderer
+// (SwiftShader, llvmpipe...). Those devices keep the CSS background instead.
+const hasGpu = () => {
+    try {
+        const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+        if (!gl) return false;
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch (e) { return false; }
+};
+const skip3d = navigator.connection?.saveData || (navigator.deviceMemory || 8) <= 2 || !hasGpu();
 const whenIdle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 300));
 const after = f => document.readyState === 'complete' ? whenIdle(f) : addEventListener('load', () => whenIdle(f), { once: true });
 if (!skip3d) after(() => {

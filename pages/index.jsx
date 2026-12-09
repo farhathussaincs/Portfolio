@@ -33,7 +33,7 @@ export default function Home() {
         <div id="progress" className="tw-h-full tw-w-full tw-origin-left tw-bg-gradient-to-r tw-from-teal-400 tw-via-teal-500 tw-to-indigo-400 tw-transition-transform tw-duration-300" style={{ transform: "scaleX(0)" }} />
       </div>
       <header className="topbar">
-        <a href="#home" className="brand tw-group" data-go="0">
+        <a href="#home" className="brand tw-group" data-go="0" aria-label="Farhat Hussain, back to top">
           {" "}
           <img className="brand-logo tw-transition-transform tw-duration-500 group-hover:tw-rotate-[-6deg] group-hover:tw-scale-105 tw-drop-shadow-[0_8px_14px_rgba(24,24,27,.28)]" src="/img/logo.svg" alt="" width="38" height="38" />
           {" "}
