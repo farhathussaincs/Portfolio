@@ -22,22 +22,35 @@ sections.forEach((s, i) => {
     topnav.appendChild(a);
 });
 const navLinks = [...topnav.querySelectorAll('.nav-link')];
+
+// Scroll position and sizes are read once per scroll event / resize and reused everywhere, the 3D loop
+// included. Reading scrollTop, clientHeight or offsetLeft right after a class change makes the browser
+// lay the whole page out again mid-frame; doing that several times per frame was what dropped frames
+// while switching sections.
+let pageW = innerWidth, pageH = main.clientHeight, scrollPos = main.scrollTop, scrollMax = 1, navPos = [];
+const measure = () => {
+    pageW = innerWidth; pageH = main.clientHeight;
+    scrollMax = Math.max(1, main.scrollHeight - pageH);
+    // the active link only changes colour, so link positions only move on resize or font swap
+    navPos = navLinks.map(l => [l.offsetLeft, l.offsetWidth]);
+};
 const moveNavPill = () => {
-    const l = navLinks[Math.max(0, activeIdx)];
-    navPill.style.left = l.offsetLeft + 'px';
-    navPill.style.width = l.offsetWidth + 'px';
+    const p = navPos[Math.max(0, activeIdx)];
+    if (!p) return;
+    navPill.style.left = p[0] + 'px';
+    navPill.style.width = p[1] + 'px';
 };
 const progress = document.getElementById('progress'), glow = document.getElementById('glow');
 let goRun = 0;
 const goTo = i => {
-    const to = i * main.clientHeight, from = main.scrollTop, run = ++goRun, t0 = performance.now(), ms = 380;
+    const to = i * pageH, from = scrollPos, run = ++goRun, t0 = performance.now(), ms = 380;
     if (reduce) return main.scrollTo({ top: to });
     main.style.scrollSnapType = 'none';
     main.style.scrollBehavior = 'auto';
     (function step(now) {
         if (run !== goRun) return;
         const p = clamp((now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
-        main.scrollTop = from + (to - from) * e;
+        main.scrollTop = scrollPos = from + (to - from) * e;
         if (p < 1) return requestAnimationFrame(step);
         main.style.scrollSnapType = main.style.scrollBehavior = '';
     })(t0);
@@ -47,8 +60,9 @@ document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', 
 let activeIdx = -1;
 let onSection = () => { };
 function updateActive() {
-    progress.style.transform = `scaleX(${clamp(main.scrollTop / (main.scrollHeight - main.clientHeight))})`;
-    const i = Math.round(main.scrollTop / main.clientHeight);
+    scrollPos = main.scrollTop; // the one layout read per scroll event, before anything below changes the page
+    progress.style.transform = `scaleX(${clamp(scrollPos / scrollMax)})`;
+    const i = Math.round(scrollPos / pageH);
     if (i === activeIdx) return;
     activeIdx = i;
     onSection(i);
@@ -71,13 +85,13 @@ main.addEventListener('scroll', () => {
 }, { passive: true });
 // Phones fire 'resize' whenever the address bar slides in or out mid-swipe. Sections are 100svh, so
 // that changes nothing here; re-aligning then would cancel the swipe. Only act on a real size change.
-let pageW = innerWidth, pageH = main.clientHeight;
 addEventListener('resize', () => {
     if (innerWidth === pageW && main.clientHeight === pageH) return;
-    pageW = innerWidth; pageH = main.clientHeight;
-    main.scrollTop = activeIdx * main.clientHeight; moveNavPill();
+    measure();
+    main.scrollTop = scrollPos = activeIdx * pageH; moveNavPill();
 });
-if (document.fonts) document.fonts.ready.then(moveNavPill);
+if (document.fonts) document.fonts.ready.then(() => { measure(); moveNavPill(); });
+measure();
 updateActive();
 main.focus({ preventScroll: true });
 
@@ -402,7 +416,14 @@ const termTabs = [...document.querySelectorAll('#termTabs .term-tab')];
 const termBody = document.getElementById('termBody');
 const caretEl = document.createElement('span'); caretEl.className = 'term-caret';
 const PROMPT = 'farhat@karachi:~$ ';
-let tIdx = 0, tRun = 0;
+let tIdx = 0, tRun = 0, stickQueued = false;
+// keep the newest line in view: once per frame, not after every typed character (each read of
+// scrollHeight after a text change is a full layout)
+const stickBottom = () => {
+    if (stickQueued) return;
+    stickQueued = true;
+    requestAnimationFrame(() => { stickQueued = false; termBody.scrollTop = termBody.scrollHeight; });
+};
 function runCmd(i, instant = reduce) {
     tIdx = (i + termCmds.length) % termCmds.length;
     termTabs.forEach((b, k) => { b.classList.toggle('on', k === tIdx); b.setAttribute('aria-selected', k === tIdx); });
@@ -421,7 +442,7 @@ function runCmd(i, instant = reduce) {
             const d = document.createElement('div');
             d.innerHTML = `<span class="t-p">${PROMPT}</span>`;
             d.appendChild(caretEl); termBody.appendChild(d);
-            termBody.scrollTop = termBody.scrollHeight;
+            stickBottom();
             return;
         }
         const segs = lines[li], [text, cls] = segs[si];
@@ -431,7 +452,7 @@ function runCmd(i, instant = reduce) {
         const n = instant || (li === 0 && si === 0) ? text.length : li === 0 ? 1 : 3;
         span.textContent += text.slice(ci, ci + n); ci += n;
         if (ci >= text.length) { ci = 0; span = null; if (++si >= segs.length) { si = 0; li++; div = null; } }
-        termBody.scrollTop = termBody.scrollHeight;
+        stickBottom();
         if (instant) return step();
         setTimeout(step, li === 0 ? 70 : li === 1 && !div ? 380 : !div ? 80 : 14);
     })();
@@ -1318,7 +1339,7 @@ function startScene() {
         watchFrameRate(now - last, now);
         const frameS = (now - last) / 1000, dt = Math.min(.05, frameS); last = now;
         if (!reduce) T += dt;
-        const s = main.scrollTop / main.clientHeight;
+        const s = scrollPos / pageH; // cached by the scroll handler: no layout read in the render loop
         // reduced motion: nothing moves on its own, so only redraw when scroll, cursor or size changes
         if (reduce && !dirty && s === sSm && Math.abs(mx - pmx) + Math.abs(my - pmy) < 1e-3) return;
         dirty = false;
