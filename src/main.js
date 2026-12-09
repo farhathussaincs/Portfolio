@@ -898,7 +898,9 @@ function startScene() {
                 gl_FragColor = vec4(col, a);
             }`
     }));
-    silk.frustumCulled = false; silk.renderOrder = -1; scene.add(silk);
+    silk.frustumCulled = false; silk.renderOrder = -1;
+    // phones: this per-pixel noise shader is the single biggest GPU cost; the CSS aurora behind the canvas stands in for it
+    if (!phone) scene.add(silk);
     // home: orbits + glass + code · skills: neural network · projects: circuit grid · about: data waves + code · experience: git graph · contact: signal + binary
     const W = { rings: [1, 0, 0, 0, 0, 0], glass: [1, 0, 0, 0, 0, 0], code: [1, 0, 0, 1, 0, 0], ribbons: [0, 0, 0, 1, 0, 0], grid: [0, 0, 1, 0, 0, 0], net: [0, 1, 0, 0, 0, 0], git: [0, 0, 0, 0, 1, 0], ripple: [0, 0, 0, 0, 0, 1], shield: [0, 0, 0, 1, 0, 0], cloud: [0, 0, 0, 0, 0, 1] };
     const blueMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
@@ -1248,18 +1250,20 @@ function startScene() {
 
     // Quality stays at full unless a device really can't keep up (under ~28 fps for
     // 1.5s+): then the marquee blur goes first, and resolution steps down after that.
-    let pixelRatio = maxRatio, slowRuns = 0, sampled = 0, sampleMs = 0;
+    let pixelRatio = maxRatio, slowRuns = 0, sampled = 0, sampleMs = 0, minFrameMs = weak ? 31 : 0;
     function watchFrameRate(ms, now) {
         if (ms > 250 || now - t0 < 2500) return;
         sampleMs += ms;
         if (++sampled < 45) return;
         const avg = sampleMs / sampled;
         sampled = sampleMs = 0;
-        slowRuns = avg > (lowEnd ? 50 : 36) ? slowRuns + 1 : 0;
+        slowRuns = avg > (minFrameMs ? 50 : 36) ? slowRuns + 1 : 0;
         if (slowRuns < 2) return;
         slowRuns = 0;
+        // step down one notch at a time: glass blur, then 30 fps, then resolution (never below 1x)
         if (!document.documentElement.classList.contains('lowfx')) document.documentElement.classList.add('lowfx');
-        else if (pixelRatio > (lowEnd ? .75 : 1)) renderer.setPixelRatio(pixelRatio -= .25);
+        else if (!minFrameMs) minFrameMs = 31;
+        else if (pixelRatio > 1) renderer.setPixelRatio(pixelRatio = Math.max(1, pixelRatio - .25));
     }
     const pathPt = new THREE.Vector3(), aheadPt = new THREE.Vector3();
     const planePath = (tt, v) => v.set(Math.sin(tt) * 1.9, Math.sin(tt * 2) * .5 + .1, Math.cos(tt) * .45 - .3);
@@ -1267,8 +1271,8 @@ function startScene() {
     function frame(now) {
         requestAnimationFrame(frame);
         if (document.hidden) return;
-        // phones / low-end: 30 fps is plenty for a soft background and halves GPU + battery use
-        if (lowEnd && now - last < 31) return;
+        // weak devices (or ones that fell behind) run at 30 fps; phones that keep up stay smooth with the scroll
+        if (minFrameMs && now - last < minFrameMs) return;
         watchFrameRate(now - last, now);
         const frameS = (now - last) / 1000, dt = Math.min(.05, frameS); last = now;
         if (!reduce) T += dt;
@@ -1403,8 +1407,12 @@ function startScene() {
 // Paint the page first; load the 3D scene right after. Its canvas text needs the
 // fonts, but a slow font never holds it back for long.
 // Device tier for the 3D background: phones, touch tablets and weak CPUs get DPR 1, no MSAA and 30 fps
-const lowEnd = innerWidth < 768 || matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
-const maxRatio = lowEnd ? 1 : Math.min(devicePixelRatio, innerWidth < 1440 ? 1.5 : 2);
+const phone = innerWidth < 768 || matchMedia('(pointer: coarse)').matches;
+const weak = (navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4;
+const lowEnd = phone || weak;
+// Phones have 2-3x screens: drawing at 1x made the models look blurry. Without the silk shader the
+// scene is cheap (low-poly meshes and lines), so phones get up to 2x; weak ones 1.5x.
+const maxRatio = Math.min(devicePixelRatio || 1, weak ? 1.5 : phone ? 2 : innerWidth < 1440 ? 1.5 : 2);
 // Text and layout come first: Three.js is fetched only after the page has loaded and gone idle.
 // Data-saver and 2 GB devices keep the CSS background instead of WebGL.
 const skip3d = navigator.connection?.saveData || (navigator.deviceMemory || 8) <= 2;
