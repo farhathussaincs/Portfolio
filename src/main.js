@@ -59,29 +59,41 @@ document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', 
 
 let activeIdx = -1;
 let onSection = () => { };
+// A section's own animations (terminal typing, counters, screenshot loading) start once the swipe has
+// settled, so they don't compete with it for the main thread.
+let scrolling = false, sectionDue = -1;
+const aurora = document.getElementById('aurora');
 function updateActive() {
     scrollPos = main.scrollTop; // the one layout read per scroll event, before anything below changes the page
     progress.style.transform = `scaleX(${clamp(scrollPos / scrollMax)})`;
     const i = Math.round(scrollPos / pageH);
     if (i === activeIdx) return;
     activeIdx = i;
-    onSection(i);
-    document.documentElement.style.setProperty('--sec', i);
+    if (scrolling) sectionDue = i; else onSection(i);
+    // only the aurora uses --sec: set on <html> it made every element on the page recheck its styles
+    aurora?.style.setProperty('--sec', i);
     sections.forEach((s, k) => s.classList.toggle('active', k === i));
     dotBtns.forEach((b, k) => b.classList.toggle('on', k === i));
     navLinks.forEach((l, k) => l.classList.toggle('on', k === i));
     moveNavPill();
     // follow the 3D model: centre for the hero, then left / right per section (phones: always centred above the content)
-    const side = innerWidth < 768 ? .5 : [.5, .19, .82, .19, .82, .2][i] ?? .5;
-    glow.style.translate = `${(side - .5) * 100}vw ${i === 0 || innerWidth < 768 ? 0 : 19}vh`;
+    // (pageW, not innerWidth: reading innerWidth here, after the class changes, forces a style recalc on phones)
+    const side = pageW < 768 ? .5 : [.5, .19, .82, .19, .82, .2][i] ?? .5;
+    glow.style.translate = `${(side - .5) * 100}vw ${i === 0 || pageW < 768 ? 0 : 19}vh`;
 }
-main.addEventListener('scroll', updateActive, { passive: true });
 let movingTimer;
 const rootCls = document.documentElement.classList;
+const settle = () => {
+    scrolling = false;
+    rootCls.remove('moving');
+    if (sectionDue >= 0) { const i = sectionDue; sectionDue = -1; onSection(i); }
+};
 main.addEventListener('scroll', () => {
+    scrolling = true;
+    updateActive(); // reads first, then writes
     if (!rootCls.contains('moving')) rootCls.add('moving');
     clearTimeout(movingTimer);
-    movingTimer = setTimeout(() => rootCls.remove('moving'), 140);
+    movingTimer = setTimeout(settle, 140);
 }, { passive: true });
 // Phones fire 'resize' whenever the address bar slides in or out mid-swipe. Sections are 100svh, so
 // that changes nothing here; re-aligning then would cancel the swipe. Only act on a real size change.
@@ -475,7 +487,8 @@ onSection = i => {
     if (i >= 1 && !pageReady) { pageReady = true; warmProjects(); }
     if (i === 3) { runCmd(tIdx); countUp(); }
 };
-runCmd(0, true);
+// fill the (off-screen) terminal once the page is idle, not while it is opening; skip if About already ran it
+(window.requestIdleCallback || setTimeout)(() => { if (!tRun) runCmd(0, true); });
 
 // Keyboard: arrows move projects / terminal commands when their section is active
 addEventListener('keydown', e => {
@@ -508,7 +521,10 @@ form.addEventListener('submit', async e => {
 // =====================================================================
 // 3D scene: one low-poly model per section, morphing as you scroll
 // =====================================================================
-function startScene() {
+// Lets the browser handle input and draw a frame between pieces of the 3D setup, so building the scene
+// never freezes the page for long (it used to be two 200 ms+ blocks right after load, far more on phones).
+const breathe = () => new Promise(r => (window.scheduler?.yield ? scheduler.yield().then(r) : setTimeout(r, 0)));
+async function startScene() {
     if (!window.THREE) return;
     const host = document.getElementById('scene');
     let renderer;
@@ -842,7 +858,8 @@ function startScene() {
         return g;
     }
 
-    const models = [laptop(), rack(), showcase(), avatar(), desk(), plane()];
+    const models = [];
+    for (const make of [laptop, rack, showcase, avatar, desk, plane]) { models.push(make()); await breathe(); }
     const sizes = [1.05, .95, 1.1, .95, .95, 1];
     const holders = models.map(m => { const h = new THREE.Group(); h.add(m); m.position.y = m.userData.base.y; scene.add(h); return h; });
 
@@ -1282,6 +1299,7 @@ function startScene() {
         });
     };
     let A, dirty = true;
+    await breathe(); // (before any listener below is registered: none of them can run mid-setup)
 
     let vw = 0, vh = 0;
     function resize() {
@@ -1462,10 +1480,21 @@ function startScene() {
         if (screenClock > .08) { screenClock = 0; if (holders[0].visible || holders[4].visible) drawScreen(T); }
         if (silkRT && ((silkTick ^= 1) || reduce)) { renderer.setRenderTarget(silkRT); renderer.render(silkScene, silkCam); renderer.setRenderTarget(null); }
         renderer.render(scene, camera);
+        if (!shown) { shown = true; host.classList.add('on'); } // fades the canvas in (see #scene in the CSS)
     }
+    // Compile every shader before the first frame, so neither the first frame nor the first scroll to a new
+    // section stalls. One part of the scene per task: compiling it all at once blocked the page for 370 ms+.
+    // (compile() builds programs for every material it finds, visible or not, with the scene's lights and fog.)
+    let shown = false;
+    const lights = scene.children.filter(o => o.isLight), all = scene.children;
+    const pieces = all.filter(o => !o.isLight).flatMap(o => o.isGroup && o.children.length > 1 ? o.children : [o]);
+    for (const piece of pieces) {
+        scene.children = [...lights, piece];
+        try { renderer.compile(scene, camera); } finally { scene.children = all; }
+        await breathe();
+    }
+    if (silkScene) { renderer.compile(silkScene, silkCam); await breathe(); }
     requestAnimationFrame(frame);
-    // Build every shader now, so the first scroll to a new section doesn't stall
-    (window.requestIdleCallback || setTimeout)(() => { renderer.compile(scene, camera); if (silkScene) renderer.compile(silkScene, silkCam); });
 }
 
 // Paint the page first; load the 3D scene right after. Its canvas text needs the
@@ -1495,10 +1524,18 @@ const hasGpu = () => {
 const skip3d = navigator.connection?.saveData || (navigator.deviceMemory || 8) <= 2 || !hasGpu();
 const whenIdle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 300));
 const after = f => document.readyState === 'complete' ? whenIdle(f) : addEventListener('load', () => whenIdle(f), { once: true });
+const THREE_URL = '/js/three.min.js';
+if (!skip3d) {
+    // Start downloading Three.js now, at the lowest priority, so it's already here when the page goes idle.
+    // (prefetch, not preload: a preload would hold back the load event, and with it the scene.)
+    const l = document.createElement('link');
+    l.rel = 'prefetch'; l.as = 'script'; l.href = THREE_URL;
+    document.head.appendChild(l);
+}
 if (!skip3d) after(() => {
     const script = new Promise(done => {
         const s = document.createElement('script');
-        s.src = '/js/three.min.js';
+        s.src = THREE_URL;
         s.onload = s.onerror = done;
         document.head.appendChild(s);
     });
