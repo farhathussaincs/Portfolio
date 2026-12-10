@@ -89,7 +89,7 @@ export default function Home() {
             <h1>
               Full Stack Developer
             </h1>
-            <p className="typed" id="typed" data-text="I build production-ready ERP, CRM and web apps with Node.js, Express, Next.js, Tailwind, PostgreSQL and MongoDB, from clean APIs and databases to interfaces people enjoy using." />
+            <p className="typed" id="typed" data-text="I build complete web applications end to end, from secure APIs and well-designed databases to fast, polished interfaces people love to use. Whatever the idea, I take it from concept to launch." />
             <div className="hero-ctas">
               <a href="#projects" className="pill-btn dark !tw-px-5 !tw-py-2.5" data-go="2">
                 View my work{" "}

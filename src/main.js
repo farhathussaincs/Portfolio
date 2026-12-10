@@ -137,18 +137,18 @@ split3d(document.querySelector('.hero-text h1'), ink, 1);
 // ---------- Skills: tabs + flip cards ----------
 const skills = {
     services: [
-        ['ERP Systems', 'fa-solid fa-building', '#60a5fa', 'Multi-tenant SaaS: sales, purchasing, inventory and finance'],
-        ['Accounting', 'fa-solid fa-scale-balanced', '#d8a25e', 'Double-entry journals, trial balance, P&L and balance sheet'],
-        ['CRM', 'fa-solid fa-users', '#7dd3fc', 'Leads that convert into customers, quotations and invoices'],
-        ['SSB Reporting', 'fa-solid fa-file-invoice-dollar', '#e8b07c', 'Record tables exportable to Excel and PDF'],
-        ['AI & RAG', 'fa-solid fa-robot', '#a78bfa', 'Groq LLMs with pgvector embeddings for memory'],
-        ['Web Apps', 'fa-solid fa-code', '#8fb3f0', 'Fast, responsive full stack web applications'],
-        ['REST APIs', 'fa-solid fa-plug', '#b49ae8', 'Secure Node.js and Express APIs with validation'],
-        ['Database Design', 'fa-solid fa-database', '#7fc9d8', 'Clean PostgreSQL and MongoDB data models'],
+        ['Full Stack Apps', 'fa-solid fa-layer-group', '#60a5fa', 'Complete web apps, from database to polished UI'],
+        ['Frontend', 'fa-solid fa-display', '#8fb3f0', 'Fast, accessible interfaces in React and Next.js'],
+        ['Backend & APIs', 'fa-solid fa-plug', '#b49ae8', 'Secure, scalable REST APIs with Node.js and Express'],
+        ['Database Design', 'fa-solid fa-database', '#7fc9d8', 'Clean, efficient PostgreSQL and MongoDB models'],
+        ['AI Integration', 'fa-solid fa-robot', '#a78bfa', 'LLM features like chat, summaries and smart search'],
+        ['AI Chatbots & RAG', 'fa-solid fa-brain', '#c3a4f0', 'Assistants that answer from your own data'],
+        ['AI Automation', 'fa-solid fa-bolt', '#f2b880', 'Workflows that turn hours of manual work into seconds'],
+        ['SaaS & Business Apps', 'fa-solid fa-building', '#d8a25e', 'Multi-tenant platforms, ERP, CRM and admin panels'],
         ['Dashboards', 'fa-solid fa-chart-column', '#f0a0a8', 'Reports, charts and analytics people can trust'],
-        ['Auth & Roles', 'fa-solid fa-user-shield', '#86c79a', 'Role-based access and approval workflows'],
-        ['Responsive UI', 'fa-solid fa-mobile-screen', '#c3a4f0', 'Tailwind interfaces that work on every screen'],
-        ['Desktop Apps', 'fa-solid fa-desktop', '#f2b880', 'Java Swing and JavaFX systems with reporting']
+        ['Auth & Security', 'fa-solid fa-user-shield', '#86c79a', 'Logins, role-based access and protected data'],
+        ['Responsive Design', 'fa-solid fa-mobile-screen', '#7dd3fc', 'Layouts that work beautifully on every screen'],
+        ['Integrations', 'fa-solid fa-link', '#e8b07c', 'Third-party APIs and services wired into your app']
     ],
     tech: [
         ['Node.js', 'fa-brands fa-node-js', '#6cc070', 'Server-side JavaScript for APIs and services'],
@@ -399,9 +399,8 @@ const termCmds = [
             [['name     ', 'k'], ['Farhat Hussain', 'v']],
             [['role     ', 'k'], ['Full Stack Developer', 'v']],
             [['based    ', 'k'], ['Karachi, Pakistan', 'v']],
-            [['degree   ', 'k'], ['BS Computer Science, University of Sindh', 'v']],
-            [['journey  ', 'k'], ['Java desktop apps → production web systems', 'v']],
-            [['stack    ', 'k'], ['Node.js · Next.js · PostgreSQL', 's']]
+            [['focus    ', 'k'], ['Full stack web apps + AI integration', 'v']],
+            [['stack    ', 'k'], ['Next.js · Node.js · PostgreSQL · AI/LLMs', 's']]
         ]
     },
     {
@@ -420,7 +419,8 @@ const termCmds = [
             [['  ✓ ', 'g'], ['clean data models', 'v']],
             [['  ✓ ', 'g'], ['sensible permissions', 'v']],
             [['  ✓ ', 'g'], ['secure APIs', 'v']],
-            [['▸ ', 'a'], ['Then I make the interface on top of them fast and simple.', 'v']]
+            [['▸ ', 'a'], ['Then I make the interface on top of them fast and simple.', 'v']],
+            [['▸ ', 'a'], ['Where it helps, I add AI that saves people real time.', 'v']]
         ]
     }
 ];
