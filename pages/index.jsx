@@ -1,10 +1,29 @@
 // The page is plain HTML and CSS plus one script (see pages/_document.jsx); React adds nothing here, so Next ships
 // no framework JavaScript for it (see config below). The markup is static and fully prerendered.
+import { useEffect } from "react";
 import Head from "next/head";
+import assets from "../src/generated/assets.json";
 
 export const config = { unstable_runtimeJS: false };
 
+// `next dev` ignores the setting above and always hydrates the page. src/main.js changes the DOM, so running it
+// before React is done makes hydration fail and React rebuild the page under it. In dev it therefore starts here,
+// after hydration; the production build loads it from pages/_document.jsx and never runs this.
+function useDevPageScript() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development" || document.getElementById("page-script")) return;
+    const s = document.createElement("script");
+    s.id = "page-script";
+    s.src = assets.main;
+    document.body.appendChild(s);
+  }, []);
+}
+
+// Hero picture: true shows the portrait (public/img/profile.webp), false the 3D laptop.
+const SHOW_PHOTO = false;
+
 export default function Home() {
+  useDevPageScript();
   return (
     <>
       <Head>
@@ -54,11 +73,6 @@ export default function Home() {
           <span id="navPill" className="tw-absolute tw-bottom-1 tw-top-1 tw-rounded-full tw-bg-white tw-shadow-[0_1px_3px_rgba(0,0,0,.08),0_6px_16px_-6px_rgba(0,0,0,.12)] tw-transition-all tw-duration-500 tw-ease-out" />
         </nav>
         <div className="top-actions">
-          <a href="/files/Farhat_Hussain_Full_Stack_Developer_Resume.pdf" target="_blank" rel="noopener" className="pill-btn">
-            <i className="fa-regular fa-file-lines" />
-            {" "}Resume
-          </a>
-          {" "}
           <a href="#contact" className="pill-btn dark tw-shadow-lg tw-shadow-teal-600/25" data-go="5">
             Hire me
           </a>
@@ -68,6 +82,13 @@ export default function Home() {
       <main id="main" tabIndex="-1">
         {/* 0 · Hero */}
         <section id="home" data-title="Home">
+          {SHOW_PHOTO && (
+            <div className="hero-photo">
+              <div className="portrait">
+                <img src="/img/profile.webp" alt="Portrait of Farhat Hussain" width="720" height="720" fetchPriority="high" />
+              </div>
+            </div>
+          )}
           <div className="hero-text">
             <span className="tw-inline-flex tw-items-center tw-gap-2 tw-rounded-full tw-border tw-border-solid tw-border-teal-200/80 tw-bg-white/70 tw-px-3 tw-py-1 tw-text-xs tw-font-medium tw-text-teal-800 tw-shadow-sm tw-backdrop-blur">
               {" "}
@@ -162,6 +183,11 @@ export default function Home() {
                 <button className="arrow" id="next" aria-label="Next project">
                   <i className="fa-solid fa-chevron-right" />
                 </button>
+                {" "}
+                <button className="pill-btn view-all" id="viewAll" aria-haspopup="dialog">
+                  <i className="fa-solid fa-layer-group" />
+                  {" "}View all
+                </button>
               </div>
               <div className="tw-mt-3 tw-h-1 tw-w-40 tw-overflow-hidden tw-rounded-full tw-bg-zinc-200">
                 <div id="pbar" className="tw-h-full tw-rounded-full tw-bg-gradient-to-r tw-from-teal-400 tw-to-indigo-400 tw-transition-all tw-duration-700" />
@@ -169,6 +195,18 @@ export default function Home() {
             </div>
           </div>
           <div className="slot" />
+          {/* every project at once; filled by src/main.js when first opened */}
+          <dialog id="allProjects" className="all-projects" aria-labelledby="allTitle">
+            <div className="all-head">
+              <h3 id="allTitle">
+                All projects
+              </h3>
+              <button className="all-close" id="allClose" aria-label="Close all projects">
+                ×
+              </button>
+            </div>
+            <div className="all-grid" id="allGrid" />
+          </dialog>
         </section>
         {/* 3 · About */}
         <section id="about" data-title="About">
@@ -188,11 +226,14 @@ export default function Home() {
                     {" "}
                     <span className="tw-h-2.5 tw-w-2.5 tw-rounded-full tw-bg-[#4ade80]" />
                     {" "}
-                    <span className="mono tw-ml-2 tw-text-[11.5px] tw-text-zinc-500">
+                    <span className="mono term-user tw-ml-2 tw-text-[11.5px]">
                       farhat@karachi: ~
                     </span>
+                    <span className="mono term-hint">
+                      pick one ↓
+                    </span>
                   </div>
-                  <div className="tw-flex tw-gap-1 tw-overflow-x-auto tw-px-3 tw-pt-3" role="tablist" id="termTabs">
+                  <div className="tw-flex tw-gap-1.5 tw-overflow-x-auto tw-px-3 tw-pt-3" role="tablist" id="termTabs">
                     <button className="term-tab" role="tab">
                       whoami
                     </button>
@@ -247,43 +288,94 @@ export default function Home() {
             Experience
           </h2>
           <div className="content">
-            <div className="timeline">
-              <div className="t-row">
-                <div className="t-date">
-                  2024 – Present
+            <div className="tabs xp-tabs" role="tablist" aria-label="Experience">
+              <span className="tab-pill" id="xpPill" />
+              {" "}
+              <button className="tab" role="tab" id="xpTabWork" aria-controls="xpWork" aria-selected="true">
+                Work
+              </button>
+              {" "}
+              <button className="tab" role="tab" id="xpTabEdu" aria-controls="xpEdu" aria-selected="false">
+                Education
+              </button>
+            </div>
+            <div className="xp-panes">
+              <div className="timeline on" role="tabpanel" id="xpWork" aria-labelledby="xpTabWork">
+                <div className="t-row">
+                  <div className="t-date">
+                    2025 – Present
+                  </div>
+                  <div className="t-node">
+                    <span className="t-icon">
+                      <img className="full-logo" src="/img/a-net-logo.webp" alt="A Net logo" width="256" height="256" />
+                    </span>
+                  </div>
+                  <div className="t-text glass">
+                    <b>
+                      Full Stack Intern
+                    </b>
+                    <small>
+                      ANET Cyber Solution
+                    </small>
+                  </div>
                 </div>
-                <div className="t-node">
-                  <span className="t-icon">
-                    <i className="fiverr" style={{ "--c": "#1dbf73" }} aria-hidden="true">
-                      fi
-                    </i>
-                  </span>
-                </div>
-                <div className="t-text glass">
-                  <b>
-                    Full Stack Developer
-                  </b>
-                  <small>
-                    Fiverr · Freelance
-                  </small>
+                <div className="t-row">
+                  <div className="t-date">
+                    2024 – Present
+                  </div>
+                  <div className="t-node">
+                    <span className="t-icon">
+                      <i className="fiverr" style={{ "--c": "#1dbf73" }} aria-hidden="true">
+                        fi
+                      </i>
+                    </span>
+                  </div>
+                  <div className="t-text glass">
+                    <b>
+                      Full Stack Developer
+                    </b>
+                    <small>
+                      Fiverr · Freelance
+                    </small>
+                  </div>
                 </div>
               </div>
-              <div className="t-row">
-                <div className="t-date">
-                  Internship
+              <div className="timeline" role="tabpanel" id="xpEdu" aria-labelledby="xpTabEdu">
+                <div className="t-row">
+                  <div className="t-date">
+                    2022 – 2025
+                  </div>
+                  <div className="t-node">
+                    <span className="t-icon">
+                      <img src="/img/university-of-sindh-logo.webp" alt="University of Sindh logo" width="120" height="120" />
+                    </span>
+                  </div>
+                  <div className="t-text glass">
+                    <b>
+                      Computer Science
+                    </b>
+                    <small>
+                      University of Sindh, Jamshoro
+                    </small>
+                  </div>
                 </div>
-                <div className="t-node">
-                  <span className="t-icon">
-                    <img src="/img/anet-logo.svg" alt="A Net Cyber Solutions logo" />
-                  </span>
-                </div>
-                <div className="t-text glass">
-                  <b>
-                    Full Stack Intern
-                  </b>
-                  <small>
-                    ANET Cyber Solutions
-                  </small>
+                <div className="t-row">
+                  <div className="t-date">
+                    2021 – 2022
+                  </div>
+                  <div className="t-node">
+                    <span className="t-icon">
+                      <img src="/img/sbte-logo.webp" alt="Sindh Board of Technical Education logo" width="120" height="120" />
+                    </span>
+                  </div>
+                  <div className="t-text glass">
+                    <b>
+                      Diploma in Information Technology
+                    </b>
+                    <small>
+                      Sindh Board of Technical Education
+                    </small>
+                  </div>
                 </div>
               </div>
             </div>
@@ -313,12 +405,7 @@ export default function Home() {
                 Have a project, a role or a messy workflow to fix? Send me a message.
               </p>
               <div className="links">
-                <a href="mailto:farhathussaincs@gmail.com">
-                  <i className="fa-solid fa-envelope" />
-                  {" "}Email
-                </a>
-                {" "}
-                <a href="https://www.linkedin.com/in/farhathussainchanna/" target="_blank">
+                <a href="https://www.linkedin.com/in/farhathussainchanna/" target="_blank" rel="noopener">
                   <i className="fa-brands fa-linkedin" />
                   {" "}LinkedIn
                 </a>
@@ -328,17 +415,19 @@ export default function Home() {
                   {" "}GitHub
                 </a>
                 {" "}
-                <a href="https://www.instagram.com/farhathussainchanna/" target="_blank">
+                <a href="https://www.instagram.com/farhathussainchanna/" target="_blank" rel="noopener">
                   <i className="fa-brands fa-instagram" />
                   {" "}Instagram
                 </a>
               </div>
               <form action="https://formspree.io/f/xovnqdbj" method="POST">
-                <input type="text" name="name" placeholder="Your name" aria-label="Your name" autoComplete="name" required />
+                {/* spam trap: people never see it, bots fill it in, Formspree then drops the message */}
+                <input type="text" name="_gotcha" className="trap" tabIndex="-1" autoComplete="off" aria-hidden="true" />
+                <input type="text" name="name" placeholder="Your name" aria-label="Your name" autoComplete="name" maxLength="100" required />
                 {" "}
-                <input type="email" name="email" placeholder="you@example.com" aria-label="Your email" autoComplete="email" required />
+                <input type="email" name="email" placeholder="you@example.com" aria-label="Your email" autoComplete="email" maxLength="200" required />
                 {" "}
-                <textarea className="full" name="message" placeholder="Tell me about your project..." aria-label="Message" required />
+                <textarea className="full" name="message" placeholder="Tell me about your project..." aria-label="Message" maxLength="5000" required />
                 {" "}
                 <button className="send full" type="submit">
                   <i className="fa-regular fa-paper-plane" />
