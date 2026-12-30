@@ -174,7 +174,7 @@ const skills = {
     ]
 };
 const grid = document.getElementById('skillGrid'), pill = document.getElementById('tabPill');
-const tabs = [...document.querySelectorAll('.tab')];
+const tabs = [...document.querySelectorAll('#skills .tab')];
 const techGroups = {
     Frontend: ['Next.js', 'React', 'Angular', 'Tailwind CSS'],
     Backend: ['Node.js', 'Express.js', 'Spring Boot', 'Groq API'],
@@ -210,6 +210,22 @@ setTab(tabs[0]);
 const syncTabPill = () => { const t = tabs.find(x => x.getAttribute('aria-selected') === 'true'); pill.style.left = t.offsetLeft + 'px'; pill.style.width = t.offsetWidth + 'px'; };
 addEventListener('resize', syncTabPill);
 if (document.fonts) document.fonts.ready.then(syncTabPill);
+
+// ---------- Experience: Work / Education switch ----------
+const xpTabs = [...document.querySelectorAll('.xp-tabs .tab')], xpPill = document.getElementById('xpPill');
+function setXp(t) {
+    xpTabs.forEach(x => {
+        x.setAttribute('aria-selected', x === t);
+        document.getElementById(x.getAttribute('aria-controls')).classList.toggle('on', x === t);
+    });
+    xpPill.style.left = t.offsetLeft + 'px';
+    xpPill.style.width = t.offsetWidth + 'px';
+}
+const syncXpPill = () => setXp(xpTabs.find(x => x.getAttribute('aria-selected') === 'true'));
+xpTabs.forEach(t => t.onclick = () => setXp(t));
+syncXpPill();
+addEventListener('resize', syncXpPill);
+if (document.fonts) document.fonts.ready.then(syncXpPill);
 
 // ---------- Projects: flip-card carousel ----------
 const GH = 'https://github.com/farhathussaincs';
@@ -277,7 +293,7 @@ ptrack.innerHTML = projects.map((p, i) => {
     return `<div class="pslide"><div class="pcard" style="--c:${p.c}" data-tilt="8" role="group" aria-label="${p.title}, project ${i + 1} of ${projects.length}">
         <div class="pcard-in">
             <div class="face front">
-                <div class="pimg">${p.img ? `<img data-src="${esc(p.img)}" alt="${p.title} screenshot" decoding="async">` : posters[p.poster]}</div>
+                <div class="pimg">${p.img ? `<img data-src="${esc(p.img)}" alt="${p.title} screenshot" width="720" height="450" decoding="async">` : posters[p.poster]}</div>
                 <div class="pinfo"><span class="kicker">${p.kicker}</span><h3>${p.title}</h3>
                     <div class="tags">${p.tags.slice(0, 4).map(t => `<span>${t}</span>`).join('')}</div>
                     <span class="flip-hint"><i class="fa-solid fa-rotate"></i> Tap for details</span></div>
@@ -346,6 +362,22 @@ vp.addEventListener('pointerup', e => {
     if (Math.abs(dx) > 50) showProject(pIdx + (dx < 0 ? 1 : -1));
 });
 showProject(0);
+
+// "View all": every project in a grid; picking one closes it and brings that card to the front
+const allBox = document.getElementById('allProjects'), allGrid = document.getElementById('allGrid');
+document.getElementById('viewAll').onclick = () => {
+    if (!allGrid.children.length) allGrid.innerHTML = projects.map((p, i) => `<button class="all-card" data-i="${i}" style="--c:${p.c}">
+        <div class="pimg">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async">` : posters[p.poster]}</div>
+        <div class="all-info"><span class="kicker">${p.kicker}</span><b>${p.title}</b><small>${p.tags.slice(0, 3).join(' · ')}</small></div></button>`).join('');
+    allBox.showModal();
+    allGrid.scrollTop = 0;
+};
+document.getElementById('allClose').onclick = () => allBox.close();
+allBox.addEventListener('click', e => {
+    if (e.target === allBox) return allBox.close(); // the dimmed area around it
+    const card = e.target.closest('.all-card');
+    if (card) { allBox.close(); showProject(+card.dataset.i); }
+});
 
 // ---------- 3D tilt + glare on cards (mouse only) ----------
 if (!reduce && matchMedia('(hover: hover)').matches) document.querySelectorAll('[data-tilt]').forEach(el => {
@@ -492,7 +524,7 @@ onSection = i => {
 
 // Keyboard: arrows move projects / terminal commands when their section is active
 addEventListener('keydown', e => {
-    if (e.target.closest('input, textarea')) return;
+    if (e.target.closest('input, textarea') || allBox.open) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const d = e.key === 'ArrowRight' ? 1 : -1;
     if (activeIdx === 2) showProject(pIdx + d);
@@ -513,7 +545,7 @@ form.addEventListener('submit', async e => {
         sendBtn.textContent = '✓ Sent, thanks! I\'ll reply soon.';
     } catch {
         // keep what they typed so nothing is lost
-        sendBtn.textContent = 'Could not send. Please email me instead.';
+        sendBtn.textContent = 'Could not send. Please try again or use LinkedIn.';
     }
     setTimeout(() => { sendBtn.innerHTML = sendHTML; sendBtn.disabled = false; }, 4000);
 });
@@ -606,6 +638,11 @@ async function startScene() {
     drawScreen(0);
     const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
 
+    // The hero shows either the laptop or the portrait (SHOW_PHOTO in pages/index.jsx). With the portrait,
+    // its 3D slot stays empty and nothing is drawn behind it.
+    const heroPhoto = !!document.querySelector('.hero-photo');
+    const emptySlot = () => { const g = new THREE.Group(); g.userData.base = { ry: 0, rx: 0, y: 0 }; return g; };
+
     // ---- 0 · Laptop ----
     function laptop() {
         const g = new THREE.Group();
@@ -650,6 +687,8 @@ async function startScene() {
     }
 
     // ---- 2 · App showcase (projects) ----
+    // A browser window builds an app piece by piece, a cursor clicks its button, the result syncs to the phone,
+    // then it flies apart and the next app is built: dashboard, online shop, AI chat. Changing project skips ahead.
     function showcase() {
         const g = new THREE.Group();
         box(g, 3.4, .14, 2.4, '#cbd5e1', 0, .07, 0);
@@ -661,35 +700,144 @@ async function startScene() {
         box(win, 3.0, .26, .12, '#1e293b', 0, .87, 0);
         ['#ef8a7a', '#fbbf24', '#4ade80'].forEach((c, i) => box(win, .09, .09, .02, c, -1.3 + i * .16, .87, .07));
         box(win, 1.3, .1, .02, '#475569', .25, .87, .07);
-        box(win, .6, 1.62, .02, '#dbeafe', -1.15, -.13, .06);
-        for (let i = 0; i < 5; i++) box(win, .4, .07, .02, i === 1 ? '#2563eb' : '#94a3b8', -1.15, .45 - i * .25, .08);
-        box(win, 2.1, .55, .02, '#2563eb', .3, .38, .06);
-        box(win, 1.0, .08, .02, '#ffffff', -.1, .48, .08);
-        box(win, .6, .06, .02, '#dbeafe', -.3, .32, .08);
-        [['#38bdf8', -.4], ['#e8b07c', .3], ['#ef8a7a', 1.0]].forEach(([c, x]) => {
-            box(win, .6, .72, .02, '#eef2f7', x, -.4, .06);
-            box(win, .6, .24, .02, c, x, -.16, .07);
-            box(win, .4, .05, .02, '#94a3b8', x - .05, -.42, .08);
-            box(win, .3, .05, .02, '#c3cedd', x - .1, -.54, .08);
-        });
+
         // floating phone
-        const phone = new THREE.Group(); phone.position.set(1.4, 1.2, .55); phone.rotation.y = -.35; g.add(phone);
+        const phone = new THREE.Group(); phone.position.set(1.4, 1.2, .55); g.add(phone);
         box(phone, .72, 1.38, .09, '#1e293b', 0, 0, 0);
         box(phone, .62, 1.22, .02, '#ffffff', 0, 0, .05);
-        box(phone, .52, .32, .02, '#38bdf8', 0, .36, .065);
-        for (let i = 0; i < 3; i++) box(phone, .52, .1, .02, '#cbd5e1', 0, .06 - i * .17, .065);
-        box(phone, .52, .14, .02, '#2563eb', 0, -.46, .065);
+
+        // One app: its window pieces [w, h, colour, x, y, layer], its phone pieces, and the button the cursor clicks
+        const app = (pieces, small, button) => {
+            const page = new THREE.Group(), mini = new THREE.Group(); win.add(page); phone.add(mini);
+            const parts = pieces.map(([w, h, c, x, y, layer = 0]) => {
+                const z = .06 + layer * .02;
+                return { m: box(page, w, h, .02, c, x, y, z), w, h, x, y, z };
+            });
+            small.forEach(([w, h, c, x, y, layer = 0]) => box(mini, w, h, .02, c, x, y, .065 + layer * .015));
+            return { page, mini, parts, button: parts[button] };
+        };
+        const bars = [.3, .5, .38, .62, .46, .7];
+        const apps = [
+            // dashboard
+            app([
+                [.6, 1.7, '#1e3a8a', -1.17, -.13], ...[0, 1, 2, 3, 4].map(k => [.4, .07, k === 1 ? '#38bdf8' : '#6483c9', -1.17, .5 - k * .22, 1]),
+                ...['#2563eb', '#38bdf8', '#e8b07c'].flatMap((c, k) => [[.62, .36, '#eef2f7', -.42 + k * .7, .5], [.3, .09, c, -.54 + k * .7, .53, 1]]),
+                [2.02, 1.0, '#eef2f7', .28, -.3], ...bars.map((h, k) => [.17, h, k % 2 ? '#38bdf8' : '#2563eb', -.5 + k * .25, -.7 + h / 2, 1]),
+                [.36, .15, '#16a34a', -.48, .05, 1]
+            ], [[.52, .3, '#dbeafe', 0, .38], ...[.2, .34, .26, .44].map((h, k) => [.09, h, k % 2 ? '#38bdf8' : '#2563eb', -.18 + k * .12, -.22 + h / 2, 1]), [.52, .12, '#16a34a', 0, -.46]], 19),
+            // online shop
+            app([
+                [2.8, .6, '#2563eb', 0, .36], [1.1, .1, '#ffffff', -.7, .5, 1], [.7, .07, '#bfdbfe', -.9, .33, 1], [.55, .5, '#e8b07c', .9, .36, 1],
+                ...['#38bdf8', '#ef8a7a', '#86c79a'].flatMap((c, k) => [[.84, .86, '#eef2f7', -.96 + k * .96, -.46], [.7, .4, c, -.96 + k * .96, -.27, 1], [.44, .06, '#94a3b8', -1.09 + k * .96, -.56, 1], [.3, .12, k === 1 ? '#2563eb' : '#1e293b', -.76 + k * .96, -.76, 1]])
+            ], [[.52, .3, '#2563eb', 0, .38], [.24, .34, '#38bdf8', -.14, .02], [.24, .34, '#ef8a7a', .14, .02], [.24, .2, '#86c79a', -.14, -.29], [.24, .2, '#e8b07c', .14, -.29], [.52, .12, '#1e293b', 0, -.49]], 11),
+            // AI chat
+            app([
+                [.7, 1.7, '#0f172a', -1.12, -.13], ...[0, 1, 2, 3].map(k => [.5, .12, k ? '#334155' : '#2563eb', -1.12, .52 - k * .2, 1]),
+                [1.0, .24, '#2563eb', .86, .52], [.8, .05, '#dbeafe', .86, .52, 1],
+                [.2, .2, '#7c3aed', -.56, .18], [1.3, .46, '#eef2f7', .24, .06], [1.1, .05, '#94a3b8', .2, .18, 1], [.95, .05, '#94a3b8', .12, .07, 1], [.6, .05, '#94a3b8', -.05, -.04, 1],
+                [.7, .22, '#2563eb', 1.01, -.36],
+                [1.2, .2, '#e2e8f0', -.06, -.78], [.24, .2, '#7c3aed', .42, -.78, 1]
+            ], [[.36, .16, '#2563eb', .08, .42], [.42, .3, '#e2e8f0', -.05, .12], [.3, .05, '#94a3b8', -.08, .18, 1], [.24, .05, '#94a3b8', -.11, .07, 1], [.3, .14, '#2563eb', .11, -.17], [.52, .12, '#7c3aed', 0, -.46]], 14)
+        ];
+
+        // mouse pointer, click ripple
+        const arrow = new THREE.Shape();
+        [[0, 0], [0, -.4], [.1, -.31], [.17, -.46], [.24, -.43], [.17, -.28], [.3, -.28]].forEach(([x, y], k) => arrow[k ? 'lineTo' : 'moveTo'](x, y));
+        const cursor = new THREE.Mesh(new THREE.ExtrudeGeometry(arrow, { depth: .04, bevelEnabled: false }), M('#0f172a')); win.add(cursor);
+        const ripple = new THREE.Mesh(new THREE.TorusGeometry(.2, .018, 6, 28), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, depthWrite: false })); win.add(ripple);
+
+        // "done" message that pops out of the window's corner after the click
+        const toast = new THREE.Group(); win.add(toast);
+        box(toast, 1.0, .34, .05, '#ffffff'); box(toast, .05, .34, .06, '#16a34a', -.5, 0, 0);
+        const tick = cyl(toast, .09, .09, .03, '#16a34a', -.33, 0, .035, 16); tick.rotation.x = Math.PI / 2;
+        box(toast, .035, .06, .02, '#ffffff', -.36, -.01, .06).rotation.z = .8; box(toast, .035, .1, .02, '#ffffff', -.315, .005, .06).rotation.z = -.7;
+        box(toast, .5, .06, .02, '#334155', .08, .06, .03); box(toast, .36, .05, .02, '#94a3b8', .01, -.06, .03);
+
+        // data travelling from the window to the phone
+        const from = new THREE.Vector3(.7, 2.2, -.2), to = new THREE.Vector3(1.4, 1.5, .62);
+        const sync = new THREE.QuadraticBezierCurve3(from, new THREE.Vector3(1.6, 2.9, .5), to);
+        const dots = [0, 1, 2, 3, 4].map(k => { const m = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6), new THREE.MeshBasicMaterial({ color: k % 2 ? '#38bdf8' : '#2563eb' })); g.add(m); return m; });
+
+        // build progress along the front of the base: blue while building, green once it is live
+        box(g, 3.0, .06, .02, '#94a3b8', 0, .07, 1.205);
+        const bar = box(g, 1, .06, .02, new THREE.MeshBasicMaterial({ color: '#2563eb' }), 0, .07, 1.22);
+        const blue = new THREE.Color('#2563eb'), green = new THREE.Color('#22c55e');
+
         // stacked component blocks
-        const blocks = [['#2563eb', .5], ['#38bdf8', .4], ['#e8b07c', .3]].map(([c, s], i) => {
-            const b = box(g, s, s, s, c, -1.35, .14 + [.25, .7, 1.05][i], .7);
-            b.rotation.y = i * .4; return b;
-        });
+        const blocks = [['#2563eb', .5], ['#38bdf8', .4], ['#e8b07c', .3]].map(([c, s], i) => box(g, s, s, s, c, -1.35, .14 + [.25, .7, 1.05][i], .7));
         [[1.35, -.85], [-1.45, -.9]].forEach(([x, z]) => {
             cyl(g, .05, .05, .25, '#a16207', x, .27, z, 6);
             const c = new THREE.Mesh(new THREE.ConeGeometry(.24, .55, 7), M('#86c79a')); c.position.set(x, .67, z); g.add(c);
         });
         shadow(g, 4.6, 3.4);
-        g.userData.phone = phone; g.userData.blocks = blocks;
+
+        const CLICK = 2.7, END = 6.2, NEXT = 7.1;
+        const back = x => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2; // overshoots a little, then settles
+        const mix = (a, b, v) => a + (b - a) * v;
+        const pop = (age, at, len = .45) => Math.max(.001, back(clamp((age - at) / len)));
+        let cur = 0, prev = 0, start = 0, seen = pIdx;
+        g.userData.animate = t => {
+            let age = reduce ? 4 : t - start; // reduced motion: a still picture of a finished app
+            if (!reduce) {
+                // another project was picked: take this app apart as soon as it has been built
+                if (pIdx !== seen && age > 1.7) { seen = pIdx; if (age < END) { start = t - END; age = END; } }
+                if (age > NEXT) { prev = cur; cur = (cur + 1) % apps.length; start = t; age = 0; }
+            }
+            const A = apps[cur], leave = smooth(clamp((age - END) / .35));
+            apps.forEach((a, k) => { a.page.visible = k === cur; a.mini.visible = k === (age > .5 ? cur : prev); });
+
+            A.parts.forEach((p, k) => {
+                const e = back(clamp((age - .1 - k * .045) / .6)), o = smooth(clamp((age - END - k * .015) / .5)), away = 1 - e + o;
+                // a turning piece needs room behind it, or it would cut through the window
+                const rx = away * .9, ry = away * (k % 2 ? 1.2 : -1.2), room = Math.abs(Math.sin(ry)) * p.w / 2 + Math.abs(Math.sin(rx)) * p.h / 2;
+                p.m.position.set(p.x * (1 + away * .35), p.y * (1 + away * .5) + away * .2, p.z + Math.max(0, away) * 1.1 + room);
+                p.m.rotation.set(rx, ry, 0);
+                p.m.scale.setScalar(Math.max(.001, e * (1 - o)));
+            });
+            // living details: chart bars rise and fall, the chat's answer is typed
+            if (cur === 0) bars.forEach((h, k) => {
+                const p = A.parts[13 + k], v = 1 + Math.sin(t * 2.2 + k * 1.3) * .22 * clamp(age - 1.6) * (1 - leave);
+                p.m.scale.y *= v; p.m.position.y += h * (v - 1) / 2;
+            });
+            if (cur === 2) [9, 10, 11].forEach((n, k) => {
+                const p = A.parts[n], w = p.m.geometry.parameters.width, v = Math.max(.02, clamp((age - CLICK - .2 - k * .5) / .5));
+                p.m.scale.x *= v; p.m.position.x -= w * (1 - v) / 2;
+            });
+
+            // pointer glides to the button and presses it
+            const B = A.button, go = smooth(clamp((age - 1.5) / 1)), press = clamp(1 - Math.abs(age - CLICK) / .16);
+            cursor.position.set(mix(1.5, B.x, go) + Math.sin(t * 1.5) * .03, mix(-1.1, B.y, go) + Math.sin(go * Math.PI) * .25, .22 - press * .08);
+            cursor.scale.setScalar(Math.max(.001, clamp((age - 1.3) / .3) * (1 - leave)) * (1 - press * .15));
+            B.m.scale.multiplyScalar(1 - press * .15);
+            const rp = clamp((age - CLICK) / .7);
+            ripple.visible = rp > 0 && rp < 1;
+            ripple.position.set(B.x, B.y, .13); ripple.scale.setScalar(.3 + rp * 1.6); ripple.material.opacity = 1 - rp;
+
+            const tp = pop(age, CLICK + .25) * (1 - leave);
+            toast.scale.setScalar(Math.max(.001, tp)); toast.position.set(1.05, .98 + Math.sin(t * 1.6) * .03, .4);
+
+            const flow = clamp((age - CLICK - .2) / 1.8);
+            dots.forEach((d, k) => {
+                const v = flow * 1.6 - k * .13;
+                d.visible = v > 0 && v < 1;
+                if (d.visible) sync.getPoint(v, d.position);
+            });
+
+            // the phone turns once to show the new app, and nods when the data lands
+            phone.rotation.y = -.35 + (reduce ? 0 : smooth(clamp(age / 1)) * Math.PI * 2);
+            phone.position.y = 1.2 + Math.sin(t * 1.3) * .08;
+            phone.scale.setScalar(1 + Math.sin(clamp((age - CLICK - .9) / .6) * Math.PI) * .09);
+
+            const done = Math.max(.001, clamp(age / CLICK) * (1 - leave));
+            bar.scale.x = 3 * done; bar.position.x = -1.5 + 1.5 * done;
+            bar.material.color.copy(blue).lerp(green, clamp((age - CLICK) / .3));
+
+            // blocks lift off one another, turn a quarter and stack up again
+            const lift = smooth(clamp(Math.sin(t * 1.1) * 1.4)), turn = Math.floor(t * 1.1 / (Math.PI * 2)) + smooth(clamp((t * 1.1 % (Math.PI * 2)) / Math.PI));
+            blocks.forEach((b, k) => { b.position.y = .14 + [.25, .7, 1.05][k] + lift * k * .17; b.rotation.y = k * .4 + turn * (k % 2 ? -1 : 1) * Math.PI / 2; });
+            win.rotation.y = Math.sin(t * .7) * .05;
+        };
+        g.userData.animate(0);
         g.userData.base = { ry: -.45, rx: .14, y: -1.5 };
         return g;
     }
@@ -859,7 +1007,7 @@ async function startScene() {
     }
 
     const models = [];
-    for (const make of [laptop, rack, showcase, avatar, desk, plane]) { models.push(make()); await breathe(); }
+    for (const make of [heroPhoto ? emptySlot : laptop, rack, showcase, avatar, desk, plane]) { models.push(make()); await breathe(); }
     const sizes = [1.05, .95, 1.1, .95, .95, 1];
     const holders = models.map(m => { const h = new THREE.Group(); h.add(m); m.position.y = m.userData.base.y; scene.add(h); return h; });
 
@@ -975,7 +1123,7 @@ async function startScene() {
         blit.frustumCulled = false; blit.renderOrder = -1; scene.add(blit);
     } else scene.add(silk);
     // home: orbits + glass + code · skills: neural network · projects: circuit grid · about: data waves + code · experience: git graph · contact: signal + binary
-    const W = { rings: [1, 0, 0, 0, 0, 0], glass: [1, 0, 0, 0, 0, 0], code: [1, 0, 0, 1, 0, 0], ribbons: [0, 0, 0, 1, 0, 0], grid: [0, 0, 1, 0, 0, 0], net: [0, 1, 0, 0, 0, 0], git: [0, 0, 0, 0, 1, 0], ripple: [0, 0, 0, 0, 0, 1], shield: [0, 0, 0, 1, 0, 0], cloud: [0, 0, 0, 0, 0, 1] };
+    const W = { halo: [heroPhoto ? 0 : 1, .55, .55, .55, .55, .55], rings: [heroPhoto ? 0 : 1, 0, 0, 0, 0, 0], glass: [1, 0, 0, 0, 0, 0], code: [1, 0, 0, 1, 0, 0], ribbons: [0, 0, 0, 1, 0, 0], grid: [0, 0, 1, 0, 0, 0], net: [0, 1, 0, 0, 0, 0], git: [0, 0, 0, 0, 1, 0], ripple: [0, 0, 0, 0, 0, 1], shield: [0, 0, 0, 1, 0, 0], cloud: [0, 0, 0, 0, 0, 1] };
     const blueMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
 
     // blue light radiating behind the current model
@@ -1126,7 +1274,7 @@ async function startScene() {
         const wr = w('rings');
         halo.position.set(px - pmx * .3, py - pmy * .2, -4);
         halo.scale.setScalar((mobile ? 7 : 10.5) * ps * (1 + Math.sin(T * .8) * .04));
-        halo.material.opacity = .55 + wr * .45;
+        halo.material.opacity = w('halo');
         rings.visible = wr > .01;
         if (rings.visible) {
             rings.position.set(px - pmx * .5, py - pmy * .3, -2.5);
@@ -1283,19 +1431,25 @@ async function startScene() {
 
     // Where each section's model sits, as fractions of the viewport
     // Approximate rendered height of each model (world units at scale 1)
-    const modelH = [2.6, 3.4, 3.1, 3.3, 2.8, 2.4];
+    const modelH = [2.6, 3.75, 3.1, 3.45, 3.25, 3.6];
+    // ...and width, including what moves around it (cubes, plane), so nothing leaves a narrow screen
+    const modelW = [4.4, 3.6, 4.2, 2.4, 3.9, 4.2];
+    // Layout position, ignoring transforms: cards are tilted and shifted while their section is off screen
+    const layoutTop = el => { let y = 0; for (; el; el = el.offsetParent) y += el.offsetTop; return y; };
     const anchors = () => {
-        if (innerWidth >= 768)
+        const low = innerHeight <= 500 && innerWidth > innerHeight; // phone held sideways
+        if (low) return [{ x: .24, y: .56, s: .85 }, { x: .17, y: .58, s: .8 }, { x: .84, y: .58, s: .8 }, { x: .17, y: .58, s: .8 }, { x: .84, y: .58, s: .8 }, { x: .17, y: .58, s: .7 }];
+        const upright = innerWidth < 1024 && innerHeight > innerWidth; // tablets: stacked like phones, see globals.css
+        if (innerWidth >= 768 && !upright)
             return [{ x: .5, y: .33, s: 1 }, { x: .19, y: .53, s: 1 }, { x: .82, y: .52, s: 1 }, { x: .19, y: .53, s: 1 }, { x: .82, y: .53, s: 1 }, { x: .2, y: .52, s: 1 }];
         // Phones: fit each model into the free space between the title and that section's content
         return sections.map((sec, i) => {
-            const st = sec.getBoundingClientRect().top;
             const first = sec.querySelector('.content > *, .hero-text');
-            const top = i === 0 ? 76 : 116;
-            const bottom = first.getBoundingClientRect().top - st - (i === 0 ? 0 : 18) - 12;
-            const frac = Math.max(.12, (bottom - top) / vh);
-            const fit = frac * 8.83 * .82 / (modelH[i] * sizes[i]);
-            return { x: .5, y: (top + bottom) / 2 / vh, s: clamp(fit, .28, .85) };
+            const top = i === 0 ? 80 : i === 2 ? 116 : 122; // below the top bar / the section title
+            const bottom = layoutTop(first) - layoutTop(sec) - [14, 16, -6, 16, 16, 16][i]; // Projects: its base may tuck in behind the card
+            const frac = Math.max(.08, (bottom - top) / vh);
+            const fit = Math.min(frac * 8.83 / modelH[i], 8.83 * vw / vh * .97 / modelW[i]) / sizes[i];
+            return { x: .5, y: (top + bottom) / 2 / vh, s: clamp(fit, .2, 1.3) };
         });
     };
     let A, dirty = true;
@@ -1347,7 +1501,7 @@ async function startScene() {
         else if (pixelRatio > 1) renderer.setPixelRatio(pixelRatio = Math.max(1, pixelRatio - .25));
     }
     const pathPt = new THREE.Vector3(), aheadPt = new THREE.Vector3();
-    const planePath = (tt, v) => v.set(Math.sin(tt) * 1.9, Math.sin(tt * 2) * .5 + .1, Math.cos(tt) * .45 - .3);
+    const planePath = (tt, v) => v.set(Math.sin(tt) * (mobile ? 1.25 : 1.9), Math.sin(tt * 2) * .5 + .1, Math.cos(tt) * .45 - .3);
 
     function frame(now) {
         requestAnimationFrame(frame);
@@ -1385,7 +1539,7 @@ async function startScene() {
         const L = models[0].userData;
         const open = reduce ? 1 : smooth(clamp(((now - t0) / 1000 - .5) / 1.4));
         const wHero = clamp(1 - Math.abs(sSm) * 1.35);
-        L.hinge.rotation.x = lerp(Math.PI / 2 - .02, -.24, open * smooth(wHero));
+        if (L.hinge) L.hinge.rotation.x = lerp(Math.PI / 2 - .02, -.24, open * smooth(wHero));
 
         if (holders[1].visible) {
             const R = models[1].userData;
@@ -1393,11 +1547,7 @@ async function startScene() {
             R.pk.forEach((p, k) => { const ang = T * .9 + k * 2.1; p.position.set(Math.cos(ang) * 1.6, 1.8 + Math.sin(T * 1.3 + k) * .9, Math.sin(ang) * 1.2); p.rotation.set(T + k, T * .7, 0); });
         }
 
-        if (holders[2].visible) {
-            const S = models[2].userData;
-            S.phone.position.y = 1.2 + Math.sin(T * 1.3) * .08;
-            S.blocks.forEach((b, k) => b.rotation.y = k * .4 + Math.sin(T * .8 + k) * .35);
-        }
+        if (holders[2].visible) models[2].userData.animate(T);
 
         models[4].userData.leaves.rotation.y = T * .4;
 
@@ -1448,7 +1598,7 @@ async function startScene() {
             h.g.scale.setScalar(ps * e * (viewH / 8.83));
             h.g.position.set(px, py, -3);
             h.g.rotation.set(.4 + pmy * .4, T * .12 + pmx * .8 + (1 - e) * 2.2 * (i % 2 ? 1 : -1), 0);
-            h.mats.forEach(m => m.opacity = .45 * e);
+            h.mats.forEach(m => m.opacity = (mobile ? .26 : .45) * e); // quieter behind the model on phones
         });
 
         // warp: particles rush towards the camera and stretch into streaks while scrolling
