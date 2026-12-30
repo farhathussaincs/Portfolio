@@ -1016,8 +1016,8 @@
         }
 
         .pdesc {
-            font-size: 13.5px;
-            line-height: 1.6;
+            font-size: 12.5px;
+            line-height: 1.5;
             opacity: .88;
             flex: 1;
             overflow-y: auto;
@@ -1025,7 +1025,7 @@
         }
 
         .back .tags {
-            margin: 12px 0 14px;
+            margin: 10px 0 12px;
         }
 
         .back .tags span {
@@ -2226,6 +2226,60 @@
 
             .content {
                 justify-content: flex-end;
+            }
+        }
+
+        /* laptops and monitors: everything scales together (--fit is set in _document.jsx, 1 = 1536x735 window).
+           Screen-height sizes are divided by it, because zoom multiplies them again. */
+        @media (min-width: 768px) and (min-height: 501px) and (orientation: landscape) {
+
+            .topbar,
+            .dots,
+            .sec-title,
+            .content,
+            .hero-text,
+            .tech-strip,
+            .copyright {
+                zoom: var(--fit, 1);
+            }
+
+            .sec-title {
+                top: 90px;
+                font-size: 26px;
+            }
+
+            section {
+                padding: calc(132px * var(--fit, 1)) calc(56px * var(--fit, 1)) calc(28px * var(--fit, 1)) calc(24px * var(--fit, 1));
+            }
+
+            #home {
+                padding-top: calc(92px * var(--fit, 1));
+            }
+
+            .hello {
+                font-size: 21px;
+            }
+
+            .hero-text h1 {
+                font-size: 62px;
+            }
+
+            .contact-card h2 {
+                font-size: 30px;
+            }
+
+            .grid {
+                max-height: min(440px, calc(54svh / var(--fit, 1)));
+            }
+
+            .pcard {
+                height: 396px;
+            }
+
+            .all-projects {
+                zoom: var(--fit, 1);
+                width: min(1040px, calc(100vw / var(--fit, 1) - 28px));
+                max-height: min(780px, calc(100dvh / var(--fit, 1) - 40px));
             }
         }
 

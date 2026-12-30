@@ -14,6 +14,12 @@ const LOAD_FONTS = `(function(){var l=document.createElement('link');l.rel='styl
   assets.fonts
 )};l.media='print';l.onload=function(){this.media='all'};document.head.appendChild(l)})();`;
 
+// Laptops and monitors: scale the whole layout so it looks as it does in the 1536x735 window it was designed in.
+// Sets --fit (used in globals.css) before the first paint. Phones and upright tablets have their own layouts.
+const FIT = `(function(){var d=document.documentElement;function f(){var w=innerWidth,h=innerHeight,z=1;
+if(w>=768&&w>h&&h>500){z=Math.max(.6,Math.min(w/1366,h/735,2.4));if(Math.abs(z-1)<.03)z=1}
+d.style.setProperty('--fit',z.toFixed(3))}f();addEventListener('resize',f)})();`;
+
 const SITE = "https://farhathussain.vercel.app/";
 // Small square logo on purpose: WhatsApp then shows the compact card (logo left, title and text right).
 // A wide image such as img/og-image.jpg gives the big-picture card instead.
@@ -59,6 +65,7 @@ export default function Document() {
         <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
 
         <style dangerouslySetInnerHTML={{ __html: PAGE_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: FIT }} />
         <script dangerouslySetInnerHTML={{ __html: LOAD_FONTS }} />
         <noscript>
           <link rel="stylesheet" href={assets.fonts} />
