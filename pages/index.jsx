@@ -136,7 +136,7 @@ export default function Home() {
             </div>
           </div>
           {/* tech marquee */}
-          <div aria-hidden="true" className="tw-absolute tw-inset-x-0 tw-bottom-[2.5svh] tw-overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_15%,#000_85%,transparent)]">
+          <div aria-hidden="true" className="tech-strip tw-absolute tw-inset-x-0 tw-bottom-[2.5svh] tw-overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_15%,#000_85%,transparent)]">
             <div id="marquee" className="tw-flex tw-w-max tw-gap-3 tw-py-1 tw-animate-marquee hover:[animation-play-state:paused]" />
           </div>
         </section>
@@ -413,11 +413,6 @@ export default function Home() {
                 <a href="https://github.com/farhathussaincs" target="_blank" rel="noopener">
                   <i className="fa-brands fa-github" />
                   {" "}GitHub
-                </a>
-                {" "}
-                <a href="https://www.instagram.com/farhathussainchanna/" target="_blank" rel="noopener">
-                  <i className="fa-brands fa-instagram" />
-                  {" "}Instagram
                 </a>
               </div>
               <form action="https://formspree.io/f/xovnqdbj" method="POST">
